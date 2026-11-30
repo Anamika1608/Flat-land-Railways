@@ -719,17 +719,19 @@ def _run_with_reference(config, spec, policy_name, model, skip_reference):
     return result
 
 
-def _main_compare(args):
-    config = EnvConfig(num_trains=args.trains, seed=args.seed)
-    spec = DisruptionSpec(count=args.disruptions, duration=args.duration) if args.disruptions else None
+def build_comparison(trains, seed, disruptions, duration, policies, ppo_model=DEFAULT_PPO_MODEL,
+                     mappo_model=None, skip_reference=False, verbose=True):
+    """Run `policies` on one scenario and return the side-by-side replay page (HTML)."""
+    config = EnvConfig(num_trains=trains, seed=seed)
+    spec = DisruptionSpec(count=disruptions, duration=duration) if disruptions else None
     runs = []
-    for name in args.compare:
+    for name in policies:
         model = None
         if name in ("ppo", "rl_strategy"):
-            model = args.ppo_model
+            model = ppo_model
         elif name == "mappo":
-            model = args.mappo_model or _default_mappo_model()
-        result = _run_with_reference(config, spec, name, model, args.skip_reference)
+            model = mappo_model or _default_mappo_model()
+        result = _run_with_reference(config, spec, name, model, skip_reference)
         summary = result["summary"]
         reference = result["reference_curve"]
         runs.append({
@@ -745,21 +747,28 @@ def _main_compare(args):
             "extra_delay": (summary["final_delay"] - reference[-1]) if reference else None,
             "recovery_steps": result["recovery_steps"],
         })
-        print(f"{DISPLAY_NAMES.get(name, name):>22}: arrived {summary['arrived']}/{args.trains}, "
-              f"total delay {summary['final_delay']}, deadlocked {summary['deadlocked']}"
-              + (f", extra delay from breakdowns {runs[-1]['extra_delay']}"
-                 if runs[-1]["extra_delay"] is not None else ""))
+        if verbose:
+            print(f"{DISPLAY_NAMES.get(name, name):>22}: arrived {summary['arrived']}/{trains}, "
+                  f"total delay {summary['final_delay']}, deadlocked {summary['deadlocked']}"
+                  + (f", extra delay from breakdowns {runs[-1]['extra_delay']}"
+                     if runs[-1]["extra_delay"] is not None else ""))
     payload = {
-        "trains": args.trains, "seed": args.seed,
+        "trains": trains, "seed": seed,
         "disruption_plan": runs[0]["summary"]["disruption_plan"],
         "geometry": _recorded_geometry(config, spec),
         "initial_trains": None,
         "runs": runs,
     }
     payload["initial_trains"] = payload["geometry"].pop("initial_trains")
+    return _render_compare_html(payload)
+
+
+def _main_compare(args):
+    html = build_comparison(args.trains, args.seed, args.disruptions, args.duration, args.compare,
+                            args.ppo_model, args.mappo_model, args.skip_reference)
     output = Path(args.output or f"outputs/compare_seed{args.seed}.html")
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(_render_compare_html(payload), encoding="utf-8")
+    output.write_text(html, encoding="utf-8")
     print(f"Saved comparison replay: {output}")
     if not args.no_open:
         webbrowser.open(output.resolve().as_uri())

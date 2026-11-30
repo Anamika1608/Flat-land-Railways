@@ -360,6 +360,18 @@ Mean total delay over the same 30 test scenarios (lower is better). PPO is `rl_s
 
 MAPPO was never significantly better than the better of FCFS and Priority (paired Wilcoxon signed-rank test), and it was significantly worse than FCFS at 20 and 24 trains (p = 0.017 and 0.042). PPO was significantly better than the better rule in 10 of the 12 conditions, and than MAPPO in 10 of 12. With breakdown lengths from real data (`results/realdata/*/realdata_mappo.csv`), MAPPO again sat close to FCFS (no significant difference in any of the 12 settings), while PPO had the lowest delay in all of them.
 
+## Live demo in the browser
+
+```bash
+python serve_demo.py
+```
+
+Opens http://localhost:8000. Choose the number of trains, the scenario seed and the breakdowns, tick the approaches
+(FCFS, Priority, PPO, MAPPO) and press **Run simulation**: the approaches are run live in Flatland on that scenario
+and shown side by side, with a shared timeline, live counts, a delay chart and a results table. The page also lists
+example scenarios where the approaches clearly differ. A run takes a few seconds; repeated settings are cached.
+Use `--port 8080` for another port. Stop it with Ctrl+C.
+
 ## Visualize a railway episode
 
 Create an interactive, offline HTML replay of a real simulation run:
